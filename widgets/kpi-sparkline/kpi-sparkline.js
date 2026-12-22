@@ -19,12 +19,12 @@
                 border-radius: 16px;
                 border: 1px solid #334b63;
                 background: linear-gradient(
-                    145deg,
-                    #20364a,
-                    #111d2c
+                    145deg, #20364a, #111d2c
                 );
                 color: white;
                 overflow: hidden;
+                display: flex;
+                flex-direction: column;
             }
 
             .title {
@@ -60,12 +60,18 @@
                 width: 100%;
                 height: 55px;
                 margin-top: 10px;
+                overflow: visible;
+            }
+
+            .status {
+                font-size: 11px;
+                color: #aab9c8;
+                margin-top: 6px;
             }
         </style>
 
         <div class="card">
             <div class="title" id="title"></div>
-
             <div class="value" id="value"></div>
 
             <div class="variation">
@@ -73,18 +79,18 @@
                 <span id="variationLabel"></span>
             </div>
 
-            <svg
-                class="sparkline"
-                viewBox="0 0 300 100"
-                preserveAspectRatio="none"
-                aria-label="Andamento temporale"
-            >
+            <svg class="sparkline"
+                 viewBox="0 0 300 100"
+                 preserveAspectRatio="none">
+
                 <defs>
                     <linearGradient id="sparkGradient"
                         x1="0" y1="0" x2="0" y2="1">
+
                         <stop offset="0%"
                             stop-color="#35d5f0"
                             stop-opacity="0.30"/>
+
                         <stop offset="100%"
                             stop-color="#35d5f0"
                             stop-opacity="0"/>
@@ -100,6 +106,8 @@
                     stroke-width="3"
                     stroke-linecap="round"/>
             </svg>
+
+            <div class="status" id="status"></div>
         </div>
     `;
 
@@ -109,16 +117,13 @@
             super();
 
             this.attachShadow({ mode: "open" });
+
             this.shadowRoot.appendChild(
                 template.content.cloneNode(true)
             );
 
             this._props = {
-                title: "FATTURATO MENSILE",
-                value: "€148.500",
-                variation: "+24%",
-                variationLabel: "vs mese prec.",
-                trendData: [15, 30, 25, 48, 35, 55, 45, 75]
+                title: "FATTURATO MENSILE"
             };
         }
 
@@ -135,24 +140,95 @@
             const root = this.shadowRoot;
 
             root.getElementById("title").textContent =
-                this._props.title;
+                this._props.title || "FATTURATO MENSILE";
+
+            const binding = this.kpiData;
+
+            if (!binding || !Array.isArray(binding.data)) {
+                this.showEmpty("In attesa del collegamento dati");
+                return;
+            }
+
+            const rows = binding.data;
+
+            const measureAliases =
+                binding.metadata?.feeds?.measures?.values || [];
+
+            if (rows.length === 0 || measureAliases.length === 0) {
+                this.showEmpty("Nessun dato disponibile");
+                return;
+            }
+
+            const measureKey = measureAliases[0];
+
+            const validRows = rows.filter(row =>
+                Number.isFinite(row[measureKey]?.raw)
+            );
+
+            if (validRows.length === 0) {
+                this.showEmpty("Nessun valore numerico disponibile");
+                return;
+            }
+
+            const values = validRows.map(row =>
+                row[measureKey].raw
+            );
+
+            const total = values.reduce(
+                (sum, value) => sum + value, 0
+            );
+
+            const formatter = new Intl.NumberFormat("it-IT", {
+                maximumFractionDigits: 2
+            });
 
             root.getElementById("value").textContent =
-                this._props.value;
+                formatter.format(total);
 
-            root.getElementById("variation").textContent =
-                this._props.variation;
+            root.getElementById("variation").textContent = "N/D";
 
             root.getElementById("variationLabel").textContent =
-                this._props.variationLabel;
+                "Variazione da configurare";
 
-            this.renderSparkline();
+            const dimensions =
+                binding.metadata?.feeds?.dimensions?.values || [];
+
+            if (dimensions.length > 0 && values.length >= 2) {
+                this.renderSparkline(values);
+
+                root.getElementById("status").textContent =
+                    "Andamento dei dati restituiti da SAC";
+            } else {
+                this.clearSparkline();
+
+                root.getElementById("status").textContent =
+                    "Seleziona una dimensione temporale";
+            }
         }
 
-        renderSparkline() {
-            const data = this._props.trendData;
+        showEmpty(message) {
+            const root = this.shadowRoot;
 
+            root.getElementById("value").textContent = "N/D";
+            root.getElementById("variation").textContent = "";
+            root.getElementById("variationLabel").textContent = "";
+
+            root.getElementById("status").textContent = message;
+
+            this.clearSparkline();
+        }
+
+        clearSparkline() {
+            this.shadowRoot.getElementById("sparkLine")
+                .setAttribute("d", "");
+
+            this.shadowRoot.getElementById("sparkArea")
+                .setAttribute("d", "");
+        }
+
+        renderSparkline(data) {
             if (!Array.isArray(data) || data.length < 2) {
+                this.clearSparkline();
                 return;
             }
 
@@ -167,18 +243,14 @@
                 return `${x},${y}`;
             });
 
-            const linePath =
-                "M " + points.join(" L ");
-
+            const linePath = "M " + points.join(" L ");
             const areaPath =
                 linePath + " L 300,100 L 0,100 Z";
 
-            this.shadowRoot
-                .getElementById("sparkLine")
+            this.shadowRoot.getElementById("sparkLine")
                 .setAttribute("d", linePath);
 
-            this.shadowRoot
-                .getElementById("sparkArea")
+            this.shadowRoot.getElementById("sparkArea")
                 .setAttribute("d", areaPath);
         }
     }
