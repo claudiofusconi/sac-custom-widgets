@@ -56,11 +56,20 @@
                 font-weight: bold;
             }
 
+            .badge.negative {
+                background: #593039;
+                color: #ff8585;
+            }
+
+            .badge.neutral {
+                background: #34465a;
+                color: #c0cbd8;
+            }
+
             .sparkline {
                 width: 100%;
                 height: 55px;
                 margin-top: 10px;
-                overflow: visible;
             }
 
             .status {
@@ -81,7 +90,9 @@
 
             <svg class="sparkline"
                  viewBox="0 0 300 100"
-                 preserveAspectRatio="none">
+                 preserveAspectRatio="none"
+                 role="img"
+                 aria-label="Andamento mensile">
 
                 <defs>
                     <linearGradient id="sparkGradient"
@@ -145,113 +156,419 @@
             const binding = this.kpiData;
 
             if (!binding || !Array.isArray(binding.data)) {
-                this.showEmpty("In attesa del collegamento dati");
+                this.showEmpty("In attesa dei dati SAC");
                 return;
             }
 
-            const rows = binding.data;
+            const metadata = binding.metadata || {};
 
             const measureAliases =
-                binding.metadata?.feeds?.measures?.values || [];
+                metadata.feeds?.measures?.values || [];
 
-            if (rows.length === 0 || measureAliases.length === 0) {
-                this.showEmpty("Nessun dato disponibile");
+            const dimensionAliases =
+                metadata.feeds?.dimensions?.values || [];
+
+            if (
+                measureAliases.length !== 1 ||
+                dimensionAliases.length !== 2
+            ) {
+                this.showEmpty(
+                    "Seleziona un account, Anno e Mese"
+                );
                 return;
             }
 
             const measureKey = measureAliases[0];
 
-            const validRows = rows.filter(row =>
-                Number.isFinite(row[measureKey]?.raw)
-            );
+            // Identifica Anno e Mese dai metadati SAC.
+            const dimensions = dimensionAliases.map(alias => {
+                const info = metadata.dimensions?.[alias] || {};
 
-            if (validRows.length === 0) {
-                this.showEmpty("Nessun valore numerico disponibile");
+                return {
+                    alias,
+                    description: String(
+                        info.description || ""
+                    ).toLowerCase(),
+                    id: String(info.id || "").toLowerCase()
+                };
+            });
+
+            const isYear = d =>
+                d.description.includes("anno") ||
+                d.description.includes("year") ||
+                d.id.includes("0calyear");
+
+            const isMonth = d =>
+                d.description.includes("mese") ||
+                d.description.includes("month") ||
+                d.id.includes("0calmonth");
+
+            const yearDimension = dimensions.find(isYear);
+            const monthDimension = dimensions.find(isMonth);
+
+            if (
+                !yearDimension ||
+                !monthDimension ||
+                yearDimension.alias === monthDimension.alias
+            ) {
+                this.showEmpty(
+                    "Dimensioni Anno/Mese non riconosciute"
+                );
                 return;
             }
 
-            const values = validRows.map(row =>
-                row[measureKey].raw
-            );
+            const yearKey = yearDimension.alias;
+            const monthKey = monthDimension.alias;
 
-            const total = values.reduce(
-                (sum, value) => sum + value, 0
-            );
+            const periods = new Map();
 
-            const formatter = new Intl.NumberFormat("it-IT", {
-                maximumFractionDigits: 2
-            });
+            for (const row of binding.data) {
+
+                const year = this.parsePeriod(
+                    row[yearKey],
+                    "year"
+                );
+
+                const month = this.parsePeriod(
+                    row[monthKey],
+                    "month"
+                );
+
+                const value = row[measureKey]?.raw;
+
+                if (
+                    !Number.isInteger(year) ||
+                    year < 1900 ||
+                    year > 9999 ||
+                    !Number.isInteger(month) ||
+                    month < 1 ||
+                    month > 12 ||
+                    typeof value !== "number" ||
+                    !Number.isFinite(value)
+                ) {
+                    continue;
+                }
+
+                const key = year * 100 + month;
+
+                if (!periods.has(key)) {
+                    periods.set(key, {
+                        year,
+                        month,
+                        value: 0
+                    });
+                }
+
+                periods.get(key).value += value;
+            }
+
+            const ordered = Array.from(periods.values())
+                .sort((a, b) =>
+                    a.year - b.year ||
+                    a.month - b.month
+                );
+
+            if (ordered.length === 0) {
+                this.showEmpty(
+                    "Nessun periodo mensile valido"
+                );
+                return;
+            }
+
+            const latest = ordered[ordered.length - 1];
+
+            const formatter = new Intl.NumberFormat(
+                "it-IT",
+                {
+                    maximumFractionDigits: 2
+                }
+            );
 
             root.getElementById("value").textContent =
-                formatter.format(total);
+                formatter.format(latest.value);
 
-            root.getElementById("variation").textContent = "N/D";
+            // Cerca il mese calendario immediatamente precedente.
+            const previousDate = new Date(
+                Date.UTC(
+                    latest.year,
+                    latest.month - 2,
+                    1
+                )
+            );
 
-            root.getElementById("variationLabel").textContent =
-                "Variazione da configurare";
+            const previousYear =
+                previousDate.getUTCFullYear();
 
-            const dimensions =
-                binding.metadata?.feeds?.dimensions?.values || [];
+            const previousMonth =
+                previousDate.getUTCMonth() + 1;
 
-            if (dimensions.length > 0 && values.length >= 2) {
-                this.renderSparkline(values);
+            const previous = ordered.find(p =>
+                p.year === previousYear &&
+                p.month === previousMonth
+            );
 
-                root.getElementById("status").textContent =
-                    "Andamento dei dati restituiti da SAC";
-            } else {
-                this.clearSparkline();
+            this.renderVariation(latest, previous);
 
-                root.getElementById("status").textContent =
-                    "Seleziona una dimensione temporale";
+            this.renderSparkline(ordered);
+
+            const monthLabel = new Intl.DateTimeFormat(
+                "it-IT",
+                {
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "UTC"
+                }
+            ).format(
+                new Date(
+                    Date.UTC(
+                        latest.year,
+                        latest.month - 1,
+                        1
+                    )
+                )
+            );
+
+            root.getElementById("status").textContent =
+                "Periodo: " + monthLabel;
+        }
+
+        parsePeriod(member, type) {
+            if (!member) return null;
+
+            const candidates = [
+                member.label,
+                member.id
+            ];
+
+            for (const candidate of candidates) {
+                if (candidate == null) continue;
+
+                const text = String(candidate).trim();
+
+                if (type === "year") {
+                    const match = text.match(
+                        /(?:^|[^\d])((?:19|20)\d{2})(?!\d)/
+                    );
+
+                    if (match) {
+                        return Number(match[1]);
+                    }
+                }
+
+                if (type === "month") {
+                    // Accetta valori come 1, 01, 9, 09.
+                    if (/^\d{1,2}$/.test(text)) {
+                        return Number(text);
+                    }
+
+                    // Accetta anche ID SAC con membro &[09].
+                    const match = text.match(
+                        /&\[(\d{1,2})\]/
+                    );
+
+                    if (match) {
+                        return Number(match[1]);
+                    }
+                }
             }
+
+            return null;
+        }
+
+        renderVariation(latest, previous) {
+            const root = this.shadowRoot;
+
+            const badge =
+                root.getElementById("variation");
+
+            const label =
+                root.getElementById("variationLabel");
+
+            badge.className = "badge";
+
+            if (!previous) {
+                badge.textContent = "N/D";
+                badge.classList.add("neutral");
+
+                label.textContent =
+                    "mese precedente non disponibile";
+
+                return;
+            }
+
+            if (previous.value === 0) {
+                badge.textContent = "N/D";
+                badge.classList.add("neutral");
+
+                label.textContent =
+                    "mese precedente pari a zero";
+
+                return;
+            }
+
+            const variation =
+                ((latest.value - previous.value) /
+                    Math.abs(previous.value)) * 100;
+
+            const formatted = new Intl.NumberFormat(
+                "it-IT",
+                {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }
+            ).format(Math.abs(variation));
+
+            const sign =
+                variation > 0 ? "+" :
+                variation < 0 ? "-" : "";
+
+            badge.textContent =
+                sign + formatted + "%";
+
+            if (variation < 0) {
+                badge.classList.add("negative");
+            } else if (variation === 0) {
+                badge.classList.add("neutral");
+            }
+
+            label.textContent = "vs mese prec.";
+        }
+
+        renderSparkline(periods) {
+            const root = this.shadowRoot;
+
+            const line =
+                root.getElementById("sparkLine");
+
+            const area =
+                root.getElementById("sparkArea");
+
+            line.setAttribute("d", "");
+            area.setAttribute("d", "");
+
+            if (periods.length < 2) {
+                return;
+            }
+
+            const values = periods.map(p => p.value);
+
+            const min = Math.min(...values);
+            const max = Math.max(...values);
+
+            const range = max - min || 1;
+
+            // Posiziona i punti secondo la distanza
+            // temporale effettiva tra i mesi.
+            const firstIndex =
+                periods[0].year * 12 +
+                periods[0].month;
+
+            const last = periods[periods.length - 1];
+
+            const lastIndex =
+                last.year * 12 + last.month;
+
+            const span = lastIndex - firstIndex;
+
+            if (span <= 0) return;
+
+            const points = periods.map(p => {
+                const index = p.year * 12 + p.month;
+
+                const x =
+                    ((index - firstIndex) / span) * 300;
+
+                const y =
+                    85 - ((p.value - min) / range) * 65;
+
+                return { x, y };
+            });
+
+            // Non collega mesi non consecutivi:
+            // un mese senza dati non viene inventato.
+            const segments = [];
+            let current = [];
+
+            points.forEach((point, i) => {
+                if (i > 0) {
+                    const prev = periods[i - 1];
+                    const curr = periods[i];
+
+                    const diff =
+                        (curr.year * 12 + curr.month) -
+                        (prev.year * 12 + prev.month);
+
+                    if (diff !== 1) {
+                        if (current.length) {
+                            segments.push(current);
+                        }
+                        current = [];
+                    }
+                }
+
+                current.push(point);
+            });
+
+            if (current.length) {
+                segments.push(current);
+            }
+
+            const linePath = segments.map(segment =>
+                segment.map((p, i) =>
+                    (i === 0 ? "M " : "L ") +
+                    p.x + "," + p.y
+                ).join(" ")
+            ).join(" ");
+
+            const areaPath = segments
+                .filter(segment => segment.length >= 2)
+                .map(segment => {
+                    const first = segment[0];
+                    const lastPoint =
+                        segment[segment.length - 1];
+
+                    const path = segment.map((p, i) =>
+                        (i === 0 ? "M " : "L ") +
+                        p.x + "," + p.y
+                    ).join(" ");
+
+                    return path +
+                        " L " + lastPoint.x + ",100" +
+                        " L " + first.x + ",100 Z";
+                })
+                .join(" ");
+
+            line.setAttribute("d", linePath);
+            area.setAttribute("d", areaPath);
         }
 
         showEmpty(message) {
             const root = this.shadowRoot;
 
-            root.getElementById("value").textContent = "N/D";
-            root.getElementById("variation").textContent = "";
-            root.getElementById("variationLabel").textContent = "";
+            root.getElementById("value").textContent =
+                "N/D";
 
-            root.getElementById("status").textContent = message;
+            const badge =
+                root.getElementById("variation");
 
-            this.clearSparkline();
-        }
+            badge.textContent = "N/D";
+            badge.className = "badge neutral";
 
-        clearSparkline() {
-            this.shadowRoot.getElementById("sparkLine")
-                .setAttribute("d", "");
+            root.getElementById(
+                "variationLabel"
+            ).textContent = "";
 
-            this.shadowRoot.getElementById("sparkArea")
-                .setAttribute("d", "");
-        }
+            root.getElementById(
+                "status"
+            ).textContent = message;
 
-        renderSparkline(data) {
-            if (!Array.isArray(data) || data.length < 2) {
-                this.clearSparkline();
-                return;
-            }
+            root.getElementById(
+                "sparkLine"
+            ).setAttribute("d", "");
 
-            const min = Math.min(...data);
-            const max = Math.max(...data);
-            const range = max - min || 1;
-
-            const points = data.map((value, index) => {
-                const x = index * 300 / (data.length - 1);
-                const y = 85 - ((value - min) / range) * 65;
-
-                return `${x},${y}`;
-            });
-
-            const linePath = "M " + points.join(" L ");
-            const areaPath =
-                linePath + " L 300,100 L 0,100 Z";
-
-            this.shadowRoot.getElementById("sparkLine")
-                .setAttribute("d", linePath);
-
-            this.shadowRoot.getElementById("sparkArea")
-                .setAttribute("d", areaPath);
+            root.getElementById(
+                "sparkArea"
+            ).setAttribute("d", "");
         }
     }
 
