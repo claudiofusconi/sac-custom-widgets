@@ -2,7 +2,7 @@
   "id": "com.claudiofusconi.sac.kpisparkline",
   "version": "1.2.0",
   "name": "SAC KPI Sparkline",
-  "description": "Configurable KPI card with SAC data binding and sparkline",
+  "description": "Generic configurable KPI card with SAC data binding",
   "vendor": "Claudio Fusconi",
   "license": "",
   "eula": "",
@@ -26,7 +26,7 @@
   "properties": {
     "title": {
       "type": "string",
-      "default": "FATTURATO MENSILE"
+      "default": ""
     },
     "primaryColor": {
       "type": "string",
