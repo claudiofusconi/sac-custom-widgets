@@ -136,7 +136,7 @@
             );
 
             this._props = {
-                title: "FATTURATO MENSILE",
+                title: "",
                 primaryColor: "#35d5f0",
                 backgroundColor: "#20364a",
                 numberFormat: "number",
@@ -173,8 +173,12 @@
             const showSparkline =
                 this._props.showSparkline !== false;
 
+            // Titolo provvisorio.
+            // Viene sostituito con il nome dell'account SAC
+            // nel metodo render(), se disponibile.
+
             root.getElementById("title").textContent =
-                this._props.title || "FATTURATO MENSILE";
+                this._props.title?.trim() || "KPI";
 
             root.querySelector(".card").style.background =
                 `linear-gradient(
@@ -209,39 +213,34 @@
             const numberFormat =
                 this._props.numberFormat || "number";
 
-            let formatter;
-
             switch (numberFormat) {
 
                 case "currency":
-                    formatter = new Intl.NumberFormat(
+                    return new Intl.NumberFormat(
                         "it-IT",
                         {
                             style: "currency",
                             currency: "EUR",
                             maximumFractionDigits: 2
                         }
-                    );
-                    return formatter.format(value);
+                    ).format(value);
 
                 case "percent":
-                    formatter = new Intl.NumberFormat(
+                    return new Intl.NumberFormat(
                         "it-IT",
                         {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2
                         }
-                    );
-                    return formatter.format(value) + "%";
+                    ).format(value) + "%";
 
                 default:
-                    formatter = new Intl.NumberFormat(
+                    return new Intl.NumberFormat(
                         "it-IT",
                         {
                             maximumFractionDigits: 2
                         }
-                    );
-                    return formatter.format(value);
+                    ).format(value);
             }
         }
 
@@ -281,7 +280,25 @@
 
             const measureKey = measureAliases[0];
 
-            // Identificazione delle dimensioni temporali
+            // --------------------------------------------------
+            // TITOLO AUTOMATICO DALL'ACCOUNT SAC
+            // --------------------------------------------------
+
+            const accountInfo =
+                metadata.mainStructureMembers?.[measureKey];
+
+            const accountLabel =
+                accountInfo?.label || "KPI";
+
+            // Il titolo personalizzato ha la precedenza.
+            // Se vuoto, viene utilizzato il nome dell'account.
+
+            root.getElementById("title").textContent =
+                this._props.title?.trim() || accountLabel;
+
+            // --------------------------------------------------
+            // IDENTIFICAZIONE DELLE DIMENSIONI
+            // --------------------------------------------------
 
             const dimensions = dimensionAliases.map(alias => {
                 const info =
@@ -328,7 +345,9 @@
             const yearKey = yearDimension.alias;
             const monthKey = monthDimension.alias;
 
-            // Raggruppamento dei dati per anno e mese
+            // --------------------------------------------------
+            // RAGGRUPPAMENTO PER ANNO / MESE
+            // --------------------------------------------------
 
             const periods = new Map();
 
@@ -386,7 +405,9 @@
                 return;
             }
 
-            // Ultimo mese disponibile
+            // --------------------------------------------------
+            // KPI ULTIMO MESE
+            // --------------------------------------------------
 
             const latest =
                 ordered[ordered.length - 1];
@@ -394,7 +415,9 @@
             root.getElementById("value").textContent =
                 this.formatValue(latest.value);
 
-            // Identificazione del mese precedente
+            // --------------------------------------------------
+            // MESE PRECEDENTE
+            // --------------------------------------------------
 
             const previousDate = new Date(
                 Date.UTC(
@@ -417,7 +440,9 @@
 
             this.renderVariation(latest, previous);
 
-            // Sparkline
+            // --------------------------------------------------
+            // SPARKLINE
+            // --------------------------------------------------
 
             if (this._props.showSparkline !== false) {
                 this.renderSparkline(ordered);
@@ -425,7 +450,9 @@
                 this.clearSparkline();
             }
 
-            // Periodo visualizzato
+            // --------------------------------------------------
+            // PERIODO VISUALIZZATO
+            // --------------------------------------------------
 
             const monthLabel =
                 new Intl.DateTimeFormat(
