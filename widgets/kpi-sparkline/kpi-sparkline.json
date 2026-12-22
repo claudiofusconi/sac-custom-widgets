@@ -1,8 +1,8 @@
 {
   "id": "com.claudiofusconi.sac.kpisparkline",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "SAC KPI Sparkline",
-  "description": "Custom KPI card with dark theme, percentage badge and sparkline",
+  "description": "Custom KPI card with SAC data binding and sparkline",
   "vendor": "Claudio Fusconi",
   "license": "",
   "eula": "",
@@ -32,6 +32,22 @@
     "variationLabel": {
       "type": "string",
       "default": "vs mese prec."
+    }
+  },
+  "dataBindings": {
+    "kpiData": {
+      "feeds": [
+        {
+          "id": "dimensions",
+          "description": "Dimensioni temporali",
+          "type": "dimension"
+        },
+        {
+          "id": "measures",
+          "description": "Account KPI",
+          "type": "mainStructureMember"
+        }
+      ]
     }
   },
   "methods": {},
