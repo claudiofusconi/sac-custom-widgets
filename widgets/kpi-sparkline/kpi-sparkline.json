@@ -1,8 +1,8 @@
 {
   "id": "com.claudiofusconi.sac.kpisparkline",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "SAC KPI Sparkline",
-  "description": "Custom KPI card with SAC data binding and sparkline",
+  "description": "Configurable KPI card with SAC data binding and sparkline",
   "vendor": "Claudio Fusconi",
   "license": "",
   "eula": "",
@@ -14,6 +14,13 @@
       "url": "https://claudiofusconi.github.io/sac-custom-widgets/widgets/kpi-sparkline/kpi-sparkline.js",
       "integrity": "",
       "ignoreIntegrity": true
+    },
+    {
+      "kind": "builder",
+      "tag": "com-sap-sac-kpi-sparkline-builder",
+      "url": "https://claudiofusconi.github.io/sac-custom-widgets/widgets/kpi-sparkline/kpi-sparkline-builder.js",
+      "integrity": "",
+      "ignoreIntegrity": true
     }
   ],
   "properties": {
@@ -21,17 +28,25 @@
       "type": "string",
       "default": "FATTURATO MENSILE"
     },
-    "value": {
+    "primaryColor": {
       "type": "string",
-      "default": "€148.500"
+      "default": "#35d5f0"
     },
-    "variation": {
+    "backgroundColor": {
       "type": "string",
-      "default": "+24%"
+      "default": "#20364a"
     },
-    "variationLabel": {
+    "numberFormat": {
       "type": "string",
-      "default": "vs mese prec."
+      "default": "number"
+    },
+    "showVariation": {
+      "type": "boolean",
+      "default": true
+    },
+    "showSparkline": {
+      "type": "boolean",
+      "default": true
     }
   },
   "dataBindings": {
