@@ -1,0 +1,39 @@
+{
+  "id": "com.claudiofusconi.sac.kpisparkline",
+  "version": "1.0.0",
+  "name": "SAC KPI Sparkline",
+  "description": "Custom KPI card with dark theme, percentage badge and sparkline",
+  "vendor": "Claudio Fusconi",
+  "license": "",
+  "eula": "",
+  "newInstancePrefix": "KPISparkline",
+  "webcomponents": [
+    {
+      "kind": "main",
+      "tag": "com-sap-sac-kpi-sparkline",
+      "url": "https://claudiofusconi.github.io/sac-custom-widgets/widgets/kpi-sparkline/kpi-sparkline.js",
+      "integrity": "",
+      "ignoreIntegrity": true
+    }
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "default": "FATTURATO MENSILE"
+    },
+    "value": {
+      "type": "string",
+      "default": "€148.500"
+    },
+    "variation": {
+      "type": "string",
+      "default": "+24%"
+    },
+    "variationLabel": {
+      "type": "string",
+      "default": "vs mese prec."
+    }
+  },
+  "methods": {},
+  "events": {}
+}
