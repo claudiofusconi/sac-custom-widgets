@@ -1,4 +1,6 @@
 (function () {
+    "use strict";
+
     const template = document.createElement("template");
 
     template.innerHTML = `
@@ -134,7 +136,12 @@
             );
 
             this._props = {
-                title: "FATTURATO MENSILE"
+                title: "FATTURATO MENSILE",
+                primaryColor: "#35d5f0",
+                backgroundColor: "#20364a",
+                numberFormat: "number",
+                showVariation: true,
+                showSparkline: true
             };
         }
 
@@ -147,11 +154,105 @@
             this.render();
         }
 
-        render() {
+        // --------------------------------------------------
+        // CONFIGURAZIONE GRAFICA
+        // --------------------------------------------------
+
+        applyAppearance() {
             const root = this.shadowRoot;
+
+            const primaryColor =
+                this._props.primaryColor || "#35d5f0";
+
+            const backgroundColor =
+                this._props.backgroundColor || "#20364a";
+
+            const showVariation =
+                this._props.showVariation !== false;
+
+            const showSparkline =
+                this._props.showSparkline !== false;
 
             root.getElementById("title").textContent =
                 this._props.title || "FATTURATO MENSILE";
+
+            root.querySelector(".card").style.background =
+                `linear-gradient(
+                    145deg,
+                    ${backgroundColor},
+                    #111d2c
+                )`;
+
+            root.getElementById("sparkLine")
+                .setAttribute("stroke", primaryColor);
+
+            root.querySelectorAll("#sparkGradient stop")
+                .forEach(stop => {
+                    stop.setAttribute(
+                        "stop-color",
+                        primaryColor
+                    );
+                });
+
+            root.querySelector(".variation").style.display =
+                showVariation ? "flex" : "none";
+
+            root.querySelector(".sparkline").style.display =
+                showSparkline ? "block" : "none";
+        }
+
+        // --------------------------------------------------
+        // FORMATTAZIONE NUMERICA
+        // --------------------------------------------------
+
+        formatValue(value) {
+            const numberFormat =
+                this._props.numberFormat || "number";
+
+            let formatter;
+
+            switch (numberFormat) {
+
+                case "currency":
+                    formatter = new Intl.NumberFormat(
+                        "it-IT",
+                        {
+                            style: "currency",
+                            currency: "EUR",
+                            maximumFractionDigits: 2
+                        }
+                    );
+                    return formatter.format(value);
+
+                case "percent":
+                    formatter = new Intl.NumberFormat(
+                        "it-IT",
+                        {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }
+                    );
+                    return formatter.format(value) + "%";
+
+                default:
+                    formatter = new Intl.NumberFormat(
+                        "it-IT",
+                        {
+                            maximumFractionDigits: 2
+                        }
+                    );
+                    return formatter.format(value);
+            }
+        }
+
+        // --------------------------------------------------
+        // RENDER PRINCIPALE
+        // --------------------------------------------------
+
+        render() {
+            const root = this.shadowRoot;
+
+            this.applyAppearance();
 
             const binding = this.kpiData;
 
@@ -180,16 +281,20 @@
 
             const measureKey = measureAliases[0];
 
-            // Identifica Anno e Mese dai metadati SAC.
+            // Identificazione delle dimensioni temporali
+
             const dimensions = dimensionAliases.map(alias => {
-                const info = metadata.dimensions?.[alias] || {};
+                const info =
+                    metadata.dimensions?.[alias] || {};
 
                 return {
                     alias,
                     description: String(
                         info.description || ""
                     ).toLowerCase(),
-                    id: String(info.id || "").toLowerCase()
+                    id: String(
+                        info.id || ""
+                    ).toLowerCase()
                 };
             });
 
@@ -203,8 +308,11 @@
                 d.description.includes("month") ||
                 d.id.includes("0calmonth");
 
-            const yearDimension = dimensions.find(isYear);
-            const monthDimension = dimensions.find(isMonth);
+            const yearDimension =
+                dimensions.find(isYear);
+
+            const monthDimension =
+                dimensions.find(isMonth);
 
             if (
                 !yearDimension ||
@@ -219,6 +327,8 @@
 
             const yearKey = yearDimension.alias;
             const monthKey = monthDimension.alias;
+
+            // Raggruppamento dei dati per anno e mese
 
             const periods = new Map();
 
@@ -262,11 +372,12 @@
                 periods.get(key).value += value;
             }
 
-            const ordered = Array.from(periods.values())
-                .sort((a, b) =>
-                    a.year - b.year ||
-                    a.month - b.month
-                );
+            const ordered =
+                Array.from(periods.values())
+                    .sort((a, b) =>
+                        a.year - b.year ||
+                        a.month - b.month
+                    );
 
             if (ordered.length === 0) {
                 this.showEmpty(
@@ -275,19 +386,16 @@
                 return;
             }
 
-            const latest = ordered[ordered.length - 1];
+            // Ultimo mese disponibile
 
-            const formatter = new Intl.NumberFormat(
-                "it-IT",
-                {
-                    maximumFractionDigits: 2
-                }
-            );
+            const latest =
+                ordered[ordered.length - 1];
 
             root.getElementById("value").textContent =
-                formatter.format(latest.value);
+                this.formatValue(latest.value);
 
-            // Cerca il mese calendario immediatamente precedente.
+            // Identificazione del mese precedente
+
             const previousDate = new Date(
                 Date.UTC(
                     latest.year,
@@ -309,28 +417,41 @@
 
             this.renderVariation(latest, previous);
 
-            this.renderSparkline(ordered);
+            // Sparkline
 
-            const monthLabel = new Intl.DateTimeFormat(
-                "it-IT",
-                {
-                    month: "long",
-                    year: "numeric",
-                    timeZone: "UTC"
-                }
-            ).format(
-                new Date(
-                    Date.UTC(
-                        latest.year,
-                        latest.month - 1,
-                        1
+            if (this._props.showSparkline !== false) {
+                this.renderSparkline(ordered);
+            } else {
+                this.clearSparkline();
+            }
+
+            // Periodo visualizzato
+
+            const monthLabel =
+                new Intl.DateTimeFormat(
+                    "it-IT",
+                    {
+                        month: "long",
+                        year: "numeric",
+                        timeZone: "UTC"
+                    }
+                ).format(
+                    new Date(
+                        Date.UTC(
+                            latest.year,
+                            latest.month - 1,
+                            1
+                        )
                     )
-                )
-            );
+                );
 
             root.getElementById("status").textContent =
                 "Periodo: " + monthLabel;
         }
+
+        // --------------------------------------------------
+        // PARSING ANNO / MESE
+        // --------------------------------------------------
 
         parsePeriod(member, type) {
             if (!member) return null;
@@ -343,7 +464,8 @@
             for (const candidate of candidates) {
                 if (candidate == null) continue;
 
-                const text = String(candidate).trim();
+                const text =
+                    String(candidate).trim();
 
                 if (type === "year") {
                     const match = text.match(
@@ -356,12 +478,11 @@
                 }
 
                 if (type === "month") {
-                    // Accetta valori come 1, 01, 9, 09.
+
                     if (/^\d{1,2}$/.test(text)) {
                         return Number(text);
                     }
 
-                    // Accetta anche ID SAC con membro &[09].
                     const match = text.match(
                         /&\[(\d{1,2})\]/
                     );
@@ -374,6 +495,10 @@
 
             return null;
         }
+
+        // --------------------------------------------------
+        // VARIAZIONE MENSILE
+        // --------------------------------------------------
 
         renderVariation(latest, previous) {
             const root = this.shadowRoot;
@@ -410,13 +535,14 @@
                 ((latest.value - previous.value) /
                     Math.abs(previous.value)) * 100;
 
-            const formatted = new Intl.NumberFormat(
-                "it-IT",
-                {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }
-            ).format(Math.abs(variation));
+            const formatted =
+                new Intl.NumberFormat(
+                    "it-IT",
+                    {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }
+                ).format(Math.abs(variation));
 
             const sign =
                 variation > 0 ? "+" :
@@ -431,49 +557,51 @@
                 badge.classList.add("neutral");
             }
 
-            label.textContent = "vs mese prec.";
+            label.textContent =
+                "vs mese prec.";
         }
+
+        // --------------------------------------------------
+        // SPARKLINE
+        // --------------------------------------------------
 
         renderSparkline(periods) {
             const root = this.shadowRoot;
 
-            const line =
-                root.getElementById("sparkLine");
-
-            const area =
-                root.getElementById("sparkArea");
-
-            line.setAttribute("d", "");
-            area.setAttribute("d", "");
+            this.clearSparkline();
 
             if (periods.length < 2) {
                 return;
             }
 
-            const values = periods.map(p => p.value);
+            const values =
+                periods.map(p => p.value);
 
             const min = Math.min(...values);
             const max = Math.max(...values);
 
             const range = max - min || 1;
 
-            // Posiziona i punti secondo la distanza
-            // temporale effettiva tra i mesi.
             const firstIndex =
                 periods[0].year * 12 +
                 periods[0].month;
 
-            const last = periods[periods.length - 1];
+            const last =
+                periods[periods.length - 1];
 
             const lastIndex =
-                last.year * 12 + last.month;
+                last.year * 12 +
+                last.month;
 
-            const span = lastIndex - firstIndex;
+            const span =
+                lastIndex - firstIndex;
 
             if (span <= 0) return;
 
             const points = periods.map(p => {
-                const index = p.year * 12 + p.month;
+
+                const index =
+                    p.year * 12 + p.month;
 
                 const x =
                     ((index - firstIndex) / span) * 300;
@@ -484,12 +612,11 @@
                 return { x, y };
             });
 
-            // Non collega mesi non consecutivi:
-            // un mese senza dati non viene inventato.
             const segments = [];
             let current = [];
 
             points.forEach((point, i) => {
+
                 if (i > 0) {
                     const prev = periods[i - 1];
                     const curr = periods[i];
@@ -523,7 +650,9 @@
             const areaPath = segments
                 .filter(segment => segment.length >= 2)
                 .map(segment => {
+
                     const first = segment[0];
+
                     const lastPoint =
                         segment[segment.length - 1];
 
@@ -538,9 +667,26 @@
                 })
                 .join(" ");
 
-            line.setAttribute("d", linePath);
-            area.setAttribute("d", areaPath);
+            root.getElementById("sparkLine")
+                .setAttribute("d", linePath);
+
+            root.getElementById("sparkArea")
+                .setAttribute("d", areaPath);
         }
+
+        clearSparkline() {
+            const root = this.shadowRoot;
+
+            root.getElementById("sparkLine")
+                .setAttribute("d", "");
+
+            root.getElementById("sparkArea")
+                .setAttribute("d", "");
+        }
+
+        // --------------------------------------------------
+        // STATO SENZA DATI
+        // --------------------------------------------------
 
         showEmpty(message) {
             const root = this.shadowRoot;
@@ -562,17 +708,13 @@
                 "status"
             ).textContent = message;
 
-            root.getElementById(
-                "sparkLine"
-            ).setAttribute("d", "");
-
-            root.getElementById(
-                "sparkArea"
-            ).setAttribute("d", "");
+            this.clearSparkline();
         }
     }
 
-    if (!customElements.get("com-sap-sac-kpi-sparkline")) {
+    if (!customElements.get(
+        "com-sap-sac-kpi-sparkline"
+    )) {
         customElements.define(
             "com-sap-sac-kpi-sparkline",
             SACKPISparkline
