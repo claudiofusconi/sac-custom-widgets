@@ -1,6 +1,6 @@
-// SAC KPI Sparkline - Builder Panel
-// Version 1.2.0
 (function () {
+    "use strict";
+
     const template = document.createElement("template");
 
     template.innerHTML = `
@@ -60,7 +60,9 @@
 
         <div class="field">
             <label for="title">Titolo</label>
-            <input id="title" type="text">
+            <input id="title"
+                   type="text"
+                   placeholder="Automatico dall'account SAC">
         </div>
 
         <div class="field">
@@ -116,7 +118,7 @@
             );
 
             this._properties = {
-                title: "FATTURATO MENSILE",
+                title: "",
                 primaryColor: "#35d5f0",
                 backgroundColor: "#20364a",
                 numberFormat: "number",
@@ -149,7 +151,7 @@
             const root = this.shadowRoot;
 
             root.getElementById("title").value =
-                this._properties.title;
+                this._properties.title ?? "";
 
             root.getElementById("primaryColor").value =
                 this._properties.primaryColor;
@@ -171,7 +173,8 @@
             const root = this.shadowRoot;
 
             const properties = {
-                title: root.getElementById("title").value,
+                title:
+                    root.getElementById("title").value,
 
                 primaryColor:
                     root.getElementById("primaryColor").value,
