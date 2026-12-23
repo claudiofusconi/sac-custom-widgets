@@ -1,0 +1,66 @@
+{
+  "id": "com.claudiofusconi.sac.revenueprogress",
+  "version": "1.0.0",
+  "name": "SAC Revenue Progress Bar",
+  "description": "Revenue versus Budget progress card with SAC data binding",
+  "vendor": "Claudio Fusconi",
+  "license": "",
+  "eula": "",
+  "newInstancePrefix": "RevenueProgress",
+  "webcomponents": [
+    {
+      "kind": "main",
+      "tag": "com-sap-sac-revenue-progress",
+      "url": "https://claudiofusconi.github.io/sac-custom-widgets/widgets/revenue-progress/revenue-progress.js",
+      "integrity": "",
+      "ignoreIntegrity": true
+    },
+    {
+      "kind": "styling",
+      "tag": "com-sap-sac-revenue-progress-styling",
+      "url": "https://claudiofusconi.github.io/sac-custom-widgets/widgets/revenue-progress/revenue-progress-styling.js",
+      "integrity": "",
+      "ignoreIntegrity": true
+    }
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "default": ""
+    },
+    "primaryColor": {
+      "type": "string",
+      "default": "#35d5f0"
+    },
+    "backgroundColor": {
+      "type": "string",
+      "default": "#20364a"
+    },
+    "showPercentage": {
+      "type": "boolean",
+      "default": true
+    },
+    "numberFormat": {
+      "type": "string",
+      "default": "number"
+    }
+  },
+  "dataBindings": {
+    "progressData": {
+      "feeds": [
+        {
+          "id": "dimensions",
+          "description": "Dimensioni",
+          "type": "dimension"
+        },
+        {
+          "id": "measures",
+          "description": "Account Revenue e Budget",
+          "type": "mainStructureMember"
+        }
+      ]
+    }
+  },
+  "methods": {},
+  "events": {}
+}

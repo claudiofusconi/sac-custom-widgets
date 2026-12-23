@@ -1,6 +1,6 @@
 {
   "id": "com.claudiofusconi.sac.kpisparkline",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "name": "SAC KPI Sparkline",
   "description": "Generic configurable KPI card with SAC data binding",
   "vendor": "Claudio Fusconi",
@@ -16,7 +16,7 @@
       "ignoreIntegrity": true
     },
     {
-      "kind": "builder",
+      "kind": "styling",
       "tag": "com-sap-sac-kpi-sparkline-builder",
       "url": "https://claudiofusconi.github.io/sac-custom-widgets/widgets/kpi-sparkline/kpi-sparkline-builder.js",
       "integrity": "",
